@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitAlyze — FIT File Analyzer</title>
+
+  <!-- Google Fonts: Roboto + Roboto Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Plotly.js -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+
+  <!-- CodeMirror 5 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/eclipse.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/sql-hint.min.js"></script>
+
+  <style>
+    /* ── Reset ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Material Design 3 — Light Scheme ────────────────────────── */
+    :root {
+      /* Primary (Google Blue) */
+      --p:    #1A73E8;
+      --op:   #FFFFFF;
+      --pc:   #D3E3FD;   /* primary container */
+      --opc:  #041E49;   /* on primary container */
+
+      /* Secondary (Teal) */
+      --s:    #00897B;
+      --os:   #FFFFFF;
+
+      /* Error */
+      --e:    #C5221F;
+      --ec:   #FDECEA;   /* error container */
+      --oec:  #410002;
+
+      /* Success */
+      --sc:   #E6F4EA;
+      --sv:   #1B8739;
+
+      /* Warning */
+      --wc:   #FEF0D4;
+      --wv:   #A05000;
+
+      /* Surfaces */
+      --bg:   #F3F6FB;   /* page background */
+      --sf:   #FFFFFF;   /* surface (cards, panels) */
+      --sf1:  #EEF3FB;   /* surface tint level 1 */
+      --sf2:  #E5EEFA;   /* surface tint level 2 */
+
+      /* Text */
+      --ons:  #1A1B1E;   /* on surface */
+      --onsv: #44464F;   /* on surface variant (muted) */
+
+      /* Outline */
+      --ol:   #74777F;
+      --olv:  #C4C6D0;   /* outline variant */
+
+      /* Elevation (box-shadows) */
+      --e1: 0 1px 2px rgba(0,0,0,.10), 0 1px 3px 1px rgba(0,0,0,.07);
+      --e2: 0 1px 2px rgba(0,0,0,.14), 0 2px 6px 2px rgba(0,0,0,.09);
+      --e3: 0 4px 8px 3px rgba(0,0,0,.11), 0 1px 3px rgba(0,0,0,.14);
+
+      /* Shape tokens */
+      --r4:  4px;
+      --r8:  8px;
+      --r12: 12px;
+      --r16: 16px;
+      --r20: 20px;
+      --r28: 28px;
+
+      --sidebar-w: 248px;
+    }
+
+    /* ── Base ────────────────────────────────────────────────────── */
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--ons);
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ── Scrollbars ──────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: var(--olv);
+      border-radius: 4px;
+      border: 2px solid var(--sf);
+    }
+    ::-webkit-scrollbar-thumb:hover { background: var(--ol); }
+
+    /* ── Top App Bar ─────────────────────────────────────────────── */
+    #header {
+      flex-shrink: 0;
+      height: 60px;
+      background: var(--sf);
+      box-shadow: var(--e2);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 22px;
+      z-index: 20;
+      position: relative;
+    }
+
+    #header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(120deg, var(--p) 0%, #7BAAF7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Status chip (Material chip) */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--r20);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+    }
+    .badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+    .badge.loading { background: var(--wc); color: var(--wv); }
+    .badge.loading::before { background: var(--wv); animation: pulse 1.2s ease-in-out infinite; }
+    .badge.ready   { background: var(--sc); color: var(--sv); }
+    .badge.ready::before { background: var(--sv); }
+    .badge.error   { background: var(--ec); color: var(--e); }
+    .badge.error::before { background: var(--e); }
+
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    #header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+    #tableCount {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--onsv);
+      padding: 4px 12px;
+      background: var(--sf1);
+      border-radius: var(--r20);
+    }
+
+    /* ── Main layout ─────────────────────────────────────────────── */
+    #main { flex: 1; display: flex; min-height: 0; }
+
+    /* ── Navigation Drawer (Sidebar) ─────────────────────────────── */
+    #sidebar {
+      width: var(--sidebar-w);
+      min-width: 180px;
+      max-width: 380px;
+      background: var(--sf);
+      border-right: 1px solid var(--olv);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sidebar-section {
+      padding: 14px 12px 12px;
+      border-bottom: 1px solid var(--olv);
+    }
+
+    .sidebar-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--onsv);
+      margin-bottom: 9px;
+      padding: 0 2px;
+    }
+
+    /* Upload zone */
+    #uploadZone {
+      border: 1.5px dashed var(--olv);
+      border-radius: var(--r12);
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--onsv);
+      font-size: 13px;
+      line-height: 1.7;
+      transition: border-color 0.2s, background 0.2s, color 0.2s;
+      background: var(--sf1);
+    }
+    #uploadZone:hover, #uploadZone.drag-over {
+      border-color: var(--p);
+      color: var(--p);
+      background: var(--pc);
+    }
+    #uploadZone .icon { font-size: 26px; margin-bottom: 4px; }
+    #uploadZone .upload-sub { font-size: 11px; color: inherit; opacity: 0.8; margin-top: 2px; }
+    #fileInput { display: none; }
+
+    /* File list */
+    #fileList { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--r8);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--sv);
+      background: var(--sc);
+    }
+    .file-item .file-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Tables list */
+    .tables-header {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px 4px;
+      flex-shrink: 0;
+    }
+
+    #tableListWrap { flex: 1; overflow-y: auto; padding: 4px 8px 8px; }
+
+    .table-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: var(--r8);
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.12s;
+    }
+    .table-row:hover { background: rgba(26,115,232,0.08); }
+
+    .t-icon {
+      width: 22px; height: 22px;
+      background: var(--pc);
+      border-radius: var(--r4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+      color: var(--p);
+      font-weight: 700;
+    }
+
+    .t-name {
+      flex: 1;
+      color: var(--ons);
+      font-family: 'Roboto Mono', monospace;
+      font-size: 12.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .t-count {
+      font-family: 'Roboto Mono', monospace;
+      font-size: 11px;
+      color: var(--onsv);
+      background: var(--sf1);
+      padding: 2px 7px;
+      border-radius: var(--r20);
+      flex-shrink: 0;
+    }
+
+    .empty-sidebar {
+      color: var(--onsv);
+      font-size: 13px;
+      text-align: center;
+      padding: 20px 8px;
+      line-height: 1.6;
+    }
+
+    /* Clear button */
+    .btn-clear {
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: var(--r8);
+      background: var(--ec);
+      color: var(--e);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: 'Roboto', sans-serif;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      letter-spacing: 0.2px;
+    }
+    .btn-clear:hover { background: var(--e); color: white; }
+
+    /* ── Resizer ─────────────────────────────────────────────────── */
+    #resizer {
+      width: 4px;
+      background: transparent;
+      cursor: col-resize;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    #resizer:hover, #resizer.dragging { background: var(--p); }
+
+    /* ── Content area ────────────────────────────────────────────── */
+    #content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* ── Tabs ────────────────────────────────────────────────────── */
+    #tabs {
+      flex-shrink: 0;
+      display: flex;
+      background: var(--sf);
+      border-bottom: 1px solid var(--olv);
+      padding: 0 16px;
+    }
+
+    .tab {
+      padding: 0 20px;
+      height: 52px;
+      line-height: 52px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--onsv);
+      border-bottom: 3px solid transparent;
+      transition: color 0.15s, background 0.15s;
+      user-select: none;
+      letter-spacing: 0.1px;
+      position: relative;
+    }
+    .tab:hover { color: var(--ons); background: rgba(26,115,232,0.06); }
+    .tab.active { color: var(--p); border-bottom-color: var(--p); }
+
+    /* ── Tab panels ──────────────────────────────────────────────── */
+    .panel { display: none; flex: 1; overflow: hidden; flex-direction: column; min-height: 0; }
+    .panel.active { display: flex; }
+
+    /* ── Welcome / empty state ───────────────────────────────────── */
+    .welcome {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: var(--onsv);
+      padding: 48px;
+    }
+    .welcome .w-icon { font-size: 52px; }
+    .welcome h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--ons);
+      background: linear-gradient(120deg, var(--p), #7BAAF7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .welcome p { font-size: 14px; text-align: center; max-width: 400px; line-height: 1.8; color: var(--onsv); }
+    .welcome .hint {
+      margin-top: 6px;
+      font-size: 13px;
+      font-family: 'Roboto Mono', monospace;
+      background: var(--pc);
+      color: var(--opc);
+      border-radius: var(--r8);
+      padding: 10px 20px;
+      letter-spacing: 0.3px;
+    }
+
+    /* ── Explorer panel ──────────────────────────────────────────── */
+    #panel-explorer { overflow-y: auto; }
+    #explorerWrap { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    .schema-card {
+      background: var(--sf);
+      border-radius: var(--r12);
+      box-shadow: var(--e1);
+      overflow: hidden;
+      border: 1px solid var(--olv);
+      transition: box-shadow 0.2s;
+    }
+    .schema-card:hover { box-shadow: var(--e2); }
+
+    .schema-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--sf1);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+    .schema-card-header:hover { background: var(--pc); }
+
+    .schema-card-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .schema-card-icon {
+      width: 28px; height: 28px;
+      background: var(--p);
+      border-radius: var(--r8);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      color: var(--op);
+    }
+    .schema-card-header h4 {
+      font-family: 'Roboto Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--p);
+    }
+
+    .schema-card-meta {
+      font-size: 12px;
+      color: var(--onsv);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .schema-card-meta .arrow { transition: transform 0.2s; font-size: 10px; }
+    .schema-card-header.collapsed .arrow { transform: rotate(-90deg); }
+
+    .schema-card-body { border-top: 1px solid var(--olv); }
+
+    .col-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 16px;
+      font-family: 'Roboto Mono', monospace;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(196,198,208,.4);
+      transition: background 0.1s;
+    }
+    .col-row:last-child { border-bottom: none; }
+    .col-row:hover { background: var(--sf1); }
+
+    .col-name { flex: 1; color: var(--ons); }
+    .col-type {
+      font-size: 11px;
+      color: var(--onsv);
+      background: var(--sf2);
+      border: 1px solid var(--olv);
+      padding: 1px 7px;
+      border-radius: var(--r4);
+    }
+    .col-btn {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border: 1px solid var(--p);
+      border-radius: var(--r20);
+      background: transparent;
+      color: var(--p);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+      font-family: 'Roboto', sans-serif;
+    }
+    .col-row:hover .col-btn { opacity: 1; }
+    .col-btn:hover { background: var(--p); color: white; }
+
+    /* ── SQL Panel ───────────────────────────────────────────────── */
+    #panel-sql { display: none; flex-direction: column; }
+    #panel-sql.active { display: flex; }
+
+    #sql-toolbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--sf);
+      border-bottom: 1px solid var(--olv);
+    }
+
+    /* ── Buttons ─────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 36px;
+      padding: 0 18px;
+      border-radius: var(--r20);
+      font-size: 13px;
+      font-weight: 500;
+      font-family: 'Roboto', sans-serif;
+      cursor: pointer;
+      border: 1px solid var(--olv);
+      background: var(--sf);
+      color: var(--ons);
+      transition: all 0.15s;
+      white-space: nowrap;
+      letter-spacing: 0.25px;
+    }
+    .btn:hover { background: var(--sf1); border-color: var(--ol); }
+
+    .btn.primary {
+      background: var(--p);
+      border-color: var(--p);
+      color: var(--op);
+      box-shadow: var(--e1);
+    }
+    .btn.primary:hover {
+      background: #1264CF;
+      border-color: #1264CF;
+      box-shadow: var(--e2);
+    }
+
+    .btn.tonal {
+      background: var(--pc);
+      border-color: transparent;
+      color: var(--opc);
+    }
+    .btn.tonal:hover { background: #BFCFEC; }
+
+    /* Selects & inputs */
+    .snippet-sel, .viz-sel, .viz-input {
+      height: 36px;
+      background: var(--sf);
+      border: 1px solid var(--olv);
+      color: var(--ons);
+      padding: 0 12px;
+      border-radius: var(--r8);
+      font-size: 13px;
+      font-family: 'Roboto', sans-serif;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      appearance: auto;
+    }
+    .snippet-sel:focus, .viz-sel:focus, .viz-input:focus {
+      border-color: var(--p);
+      box-shadow: 0 0 0 3px rgba(26,115,232,0.15);
+    }
+    .snippet-sel:hover, .viz-sel:hover { border-color: var(--ol); }
+
+    /* SQL editor */
+    #sql-editor-wrap {
+      flex-shrink: 0;
+      min-height: 160px;
+      max-height: 44%;
+      border-bottom: 1px solid var(--olv);
+      overflow: hidden;
+    }
+    #sql-editor-wrap .CodeMirror {
+      height: 100%;
+      font-family: 'Roboto Mono', 'SFMono-Regular', Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      background: #FDFDFF;
+      color: #1A1B1E;
+    }
+    #sql-editor-wrap .CodeMirror-scroll { min-height: 160px; }
+    #sql-editor-wrap .CodeMirror-gutters { background: var(--sf1); border-right: 1px solid var(--olv); }
+    #sql-editor-wrap .CodeMirror-linenumber { color: var(--onsv); }
+
+    /* SQL results */
+    #sql-results {
+      flex: 1;
+      overflow: auto;
+      padding: 14px 16px;
+      background: var(--bg);
+    }
+
+    .result-meta {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--onsv);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .result-meta .warn-badge {
+      background: var(--wc);
+      color: var(--wv);
+      padding: 1px 8px;
+      border-radius: var(--r20);
+      font-size: 11px;
+    }
+
+    /* ── Data table ──────────────────────────────────────────────── */
+    .data-table-wrap {
+      overflow: auto;
+      border: 1px solid var(--olv);
+      border-radius: var(--r8);
+      background: var(--sf);
+      box-shadow: var(--e1);
+    }
+    table.dtable {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Roboto Mono', 'SFMono-Regular', monospace;
+      font-size: 12.5px;
+    }
+    table.dtable th {
+      background: var(--sf1);
+      padding: 9px 14px;
+      text-align: left;
+      border-bottom: 2px solid var(--olv);
+      white-space: nowrap;
+      color: var(--onsv);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    table.dtable td {
+      padding: 7px 14px;
+      border-bottom: 1px solid rgba(196,198,208,.35);
+      white-space: nowrap;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.dtable tr:hover td { background: var(--sf1); }
+    table.dtable tr:last-child td { border-bottom: none; }
+    .cell-null { color: var(--onsv); font-style: italic; }
+    .cell-num  { color: var(--p); font-weight: 500; }
+    .cell-date { color: #00796B; }
+    .cell-str  { color: var(--ons); }
+
+    .error-box {
+      background: var(--ec);
+      border: 1px solid #FCCCC9;
+      border-left: 4px solid var(--e);
+      border-radius: var(--r8);
+      padding: 12px 16px;
+      color: var(--e);
+      font-family: 'Roboto Mono', monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty-results {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 56px 40px;
+      color: var(--onsv);
+      font-size: 14px;
+      line-height: 1.7;
+      text-align: center;
+    }
+    .empty-results .er-icon { font-size: 36px; opacity: 0.6; }
+
+    /* ── Visualize panel ─────────────────────────────────────────── */
+    #panel-visualize { display: none; flex-direction: column; }
+    #panel-visualize.active { display: flex; }
+
+    #viz-toolbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      background: var(--sf);
+      border-bottom: 1px solid var(--olv);
+    }
+    .viz-field { display: flex; flex-direction: column; gap: 5px; }
+    .viz-field label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--onsv);
+    }
+    .viz-sel { min-width: 130px; }
+    #vizY { min-height: 74px; padding: 6px 10px; height: auto; }
+    .viz-input { width: 90px; }
+
+    #chart-wrap {
+      flex: 1;
+      min-height: 0;
+      padding: 10px;
+      position: relative;
+      background: var(--bg);
+    }
+    #chart { width: 100%; height: 100%; }
+
+    .chart-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: var(--onsv);
+      pointer-events: none;
+      text-align: center;
+    }
+    .chart-empty .ce-icon { font-size: 44px; opacity: 0.45; }
+    .chart-empty p { font-size: 14px; max-width: 280px; line-height: 1.7; }
+
+    /* ── Toast / Snackbar ────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      padding: 13px 20px;
+      border-radius: var(--r8);
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 999;
+      max-width: 380px;
+      box-shadow: var(--e3);
+      border: 1px solid transparent;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.success { background: var(--sc); color: var(--sv); border-color: #A8D5B5; }
+    #toast.error   { background: var(--ec); color: var(--e); border-color: #FBBFBB; }
+    #toast.info    { background: var(--pc); color: var(--opc); border-color: #A8C7FA; }
+
+    /* ── Spinner ─────────────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--olv);
+      border-top-color: var(--p);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Misc ────────────────────────────────────────────────────── */
+    button:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+    .ml-auto { margin-left: auto; }
+    select[multiple] { padding: 4px 8px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Top App Bar ───────────────────────────────────────────────── -->
+<div id="header">
+  <h1>⚡ FitAlyze</h1>
+  <div id="statusBadge" class="badge loading">Initializing…</div>
+  <div id="header-right">
+    <span id="tableCount"></span>
+  </div>
+</div>
+
+<!-- ── Main ─────────────────────────────────────────────────────── -->
+<div id="main">
+
+  <!-- Navigation Drawer -->
+  <div id="sidebar">
+
+    <!-- Upload -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Files</div>
+      <div id="uploadZone">
+        <div class="icon">📂</div>
+        <div>Drop .FIT files here</div>
+        <div class="upload-sub">or click to browse</div>
+      </div>
+      <input type="file" id="fileInput" accept=".fit,.FIT" multiple>
+      <div id="fileList"></div>
+    </div>
+
+    <!-- Tables -->
+    <div class="tables-header">
+      <div class="sidebar-label" style="margin-bottom:0">Tables</div>
+    </div>
+    <div id="tableListWrap">
+      <div class="empty-sidebar" id="emptyTables">
+        Load a .FIT file to see<br>tables here.
+      </div>
+    </div>
+
+    <div style="padding: 8px 12px 12px; flex-shrink: 0;">
+      <button class="btn-clear" id="clearAllBtn" style="display:none">🗑 Clear all data</button>
+    </div>
+  </div>
+
+  <!-- Resizer -->
+  <div id="resizer"></div>
+
+  <!-- Content -->
+  <div id="content">
+
+    <!-- Tabs -->
+    <div id="tabs">
+      <div class="tab active" data-tab="explorer">Explorer</div>
+      <div class="tab" data-tab="sql">SQL Editor</div>
+      <div class="tab" data-tab="visualize">Visualize</div>
+    </div>
+
+    <!-- ── Explorer ─────────────────────────────────────────────── -->
+    <div id="panel-explorer" class="panel active">
+      <div id="explorerWrap">
+        <div class="welcome" id="explorerWelcome">
+          <div class="w-icon">🏃</div>
+          <h2>FitAlyze</h2>
+          <p>Upload one or more <strong>.FIT</strong> files to parse them into queryable tables you can explore, query with SQL, and visualize.</p>
+          <div class="hint">DROP .FIT FILES INTO THE SIDEBAR →</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SQL Editor ────────────────────────────────────────────── -->
+    <div id="panel-sql" class="panel">
+      <div id="sql-toolbar">
+        <button class="btn primary" id="runBtn">▶ Run</button>
+        <button class="btn" id="clearEditorBtn">Clear</button>
+        <select class="snippet-sel" id="snippetSel">
+          <option value="">— Snippets —</option>
+          <optgroup label="Browse">
+            <option value="browse_records">Browse records</option>
+            <option value="browse_laps">Browse laps</option>
+            <option value="browse_sessions">Browse sessions</option>
+          </optgroup>
+          <optgroup label="Analysis">
+            <option value="hr_per_lap">Avg HR per lap</option>
+            <option value="speed_over_time">Speed over time</option>
+            <option value="power_histogram">Power histogram</option>
+            <option value="elevation_profile">Elevation profile</option>
+            <option value="tss_estimate">TSS estimate</option>
+          </optgroup>
+          <optgroup label="Utility">
+            <option value="list_tables">List tables</option>
+            <option value="describe_records">Describe records</option>
+          </optgroup>
+        </select>
+        <div class="ml-auto" style="display:flex;gap:8px;">
+          <button class="btn" id="exportCsvBtn" disabled>⬇ CSV</button>
+          <button class="btn tonal" id="vizResultBtn" disabled>📊 Visualize result</button>
+        </div>
+      </div>
+
+      <div id="sql-editor-wrap">
+        <textarea id="sqlEditor">SELECT * FROM record LIMIT 100;</textarea>
+      </div>
+
+      <div id="sql-results">
+        <div class="empty-results">
+          <div class="er-icon">💻</div>
+          <div>Run a query to see results here</div>
+          <div style="font-size:12px;color:var(--onsv)">Ctrl+Enter / Cmd+Enter to execute</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Visualize ─────────────────────────────────────────────── -->
+    <div id="panel-visualize" class="panel">
+      <div id="viz-toolbar">
+        <div class="viz-field">
+          <label>Source</label>
+          <select class="viz-sel" id="vizSource">
+            <option value="">— Table —</option>
+          </select>
+        </div>
+        <div class="viz-field">
+          <label>X axis</label>
+          <select class="viz-sel" id="vizX">
+            <option value="">— Column —</option>
+          </select>
+        </div>
+        <div class="viz-field">
+          <label>Y axis (multi-select)</label>
+          <select class="viz-sel" id="vizY" multiple></select>
+        </div>
+        <div class="viz-field">
+          <label>Chart type</label>
+          <select class="viz-sel" id="vizType" style="width:110px">
+            <option value="line">Line</option>
+            <option value="scatter">Scatter</option>
+            <option value="bar">Bar</option>
+          </select>
+        </div>
+        <div class="viz-field">
+          <label>Row limit</label>
+          <input type="number" class="viz-input" id="vizLimit" value="10000" min="100" max="200000">
+        </div>
+        <button class="btn primary" id="plotBtn" style="align-self:flex-end">📈 Plot</button>
+      </div>
+
+      <div id="chart-wrap">
+        <div id="chart"></div>
+        <div class="chart-empty" id="chartEmpty">
+          <div class="ce-icon">📊</div>
+          <p>Select a source, configure your axes, and click Plot</p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- #content -->
+</div><!-- #main -->
+
+<div id="toast"></div>
+
+<!-- ── Application ────────────────────────────────────────────────── -->
+<script type="module">
+  import { Decoder, Stream } from 'https://esm.sh/@garmin/fitsdk';
+  import * as duckdb from 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm/+esm';
+
+  // ═══════════════════════════════════════════════════════════════
+  // State
+  // ═══════════════════════════════════════════════════════════════
+  let db = null;
+  let conn = null;
+  const tables = {};
+  const loadedFiles = [];
+  let sqlEditor = null;
+  let lastResult = null;
+  let queryResultTableName = null;
+
+  // ═══════════════════════════════════════════════════════════════
+  // DuckDB initialization
+  // ═══════════════════════════════════════════════════════════════
+  async function initDuckDB() {
+    setStatus('loading', 'Loading DuckDB…');
+    try {
+      const bundles = duckdb.getJsDelivrBundles();
+      const bundle  = await duckdb.selectBundle(bundles);
+
+      const workerUrl = URL.createObjectURL(
+        new Blob([`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' })
+      );
+      const worker = new Worker(workerUrl);
+      const logger = new duckdb.ConsoleLogger('WARNING');
+      db = new duckdb.AsyncDuckDB(logger, worker);
+      await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+      URL.revokeObjectURL(workerUrl);
+
+      conn = await db.connect();
+      setStatus('ready', 'Ready');
+    } catch (err) {
+      setStatus('error', 'DuckDB failed');
+      toast(`DuckDB init failed: ${err.message}`, 'error');
+      throw err;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // FIT file parsing
+  // ═══════════════════════════════════════════════════════════════
+  async function parseFitFile(file) {
+    const buffer = await file.arrayBuffer();
+    const stream  = Stream.fromArrayBuffer(buffer);
+
+    if (!Decoder.isFIT(stream)) {
+      throw new Error(`"${file.name}" does not appear to be a valid FIT file.`);
+    }
+
+    const decoder = new Decoder(stream);
+    const { messages, errors } = decoder.read({
+      convertDateTimesToDates: true,
+      convertTypesToStrings:   true,
+      mergeHeartRates:         true,
+    });
+
+    if (errors && errors.length > 0) {
+      console.warn('[FitAlyze] FIT decode warnings:', errors);
+    }
+
+    return messages;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Convert message key → SQL table name
+  // "recordMesgs" → "record", "deviceInfoMesgs" → "device_info"
+  // ═══════════════════════════════════════════════════════════════
+  function msgKeyToTable(key) {
+    return key
+      .replace(/Mesgs$/, '')
+      .replace(/([A-Z])/g, '_$1')
+      .toLowerCase()
+      .replace(/^_/, '');
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Sanitize a record for JSON serialization
+  // ═══════════════════════════════════════════════════════════════
+  function sanitize(record) {
+    const out = {};
+    for (const [k, v] of Object.entries(record)) {
+      if (v === undefined || v === null) continue;
+      if (v instanceof Date) { out[k] = v.toISOString(); continue; }
+      if (typeof v === 'bigint') { out[k] = Number(v); continue; }
+      if (v instanceof Uint8Array || v instanceof ArrayBuffer) continue;
+      if (typeof v === 'object' && !Array.isArray(v)) {
+        try { out[k] = JSON.stringify(v); } catch (_) {}
+        continue;
+      }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Load parsed messages into DuckDB
+  // ═══════════════════════════════════════════════════════════════
+  async function loadIntoDb(messages, fileIndex) {
+    const newTables = [];
+
+    for (const [key, arr] of Object.entries(messages)) {
+      if (!Array.isArray(arr) || arr.length === 0) continue;
+
+      const tableName = msgKeyToTable(key);
+      const rows = arr.map(r => ({ ...sanitize(r), _file: fileIndex }));
+
+      const tmpFile = `__fit_tmp_${tableName}_${Date.now()}.json`;
+      try {
+        const bytes = new TextEncoder().encode(JSON.stringify(rows));
+        await db.registerFileBuffer(tmpFile, bytes);
+
+        if (tables[tableName]) {
+          try {
+            await conn.query(
+              `INSERT INTO "${tableName}" SELECT * FROM read_json_auto('${tmpFile}', ignore_errors=true)`
+            );
+            const r = await conn.query(`SELECT COUNT(*) AS c FROM "${tableName}"`);
+            tables[tableName].rowCount = Number(r.toArray()[0].c);
+          } catch (e) {
+            console.warn(`[FitAlyze] Could not append to ${tableName}:`, e.message);
+          }
+        } else {
+          await conn.query(
+            `CREATE TABLE "${tableName}" AS SELECT * FROM read_json_auto('${tmpFile}', ignore_errors=true)`
+          );
+          const schema  = await conn.query(`DESCRIBE "${tableName}"`);
+          const columns = schema.toArray().map(r => ({ name: r.column_name, type: r.column_type }));
+          const countR  = await conn.query(`SELECT COUNT(*) AS c FROM "${tableName}"`);
+          const rowCount = Number(countR.toArray()[0].c);
+          tables[tableName] = { columns, rowCount };
+          newTables.push(tableName);
+        }
+      } catch (err) {
+        console.warn(`[FitAlyze] Failed to load table "${tableName}":`, err.message);
+      } finally {
+        try { await db.dropFile(tmpFile); } catch (_) {}
+      }
+    }
+
+    return newTables;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Handle file upload
+  // ═══════════════════════════════════════════════════════════════
+  async function handleFile(file) {
+    if (!file.name.match(/\.fit$/i)) {
+      toast(`Skipped "${file.name}" — not a .FIT file`, 'error');
+      return;
+    }
+    if (!db) {
+      toast('DuckDB is still initializing, please wait…', 'info');
+      return;
+    }
+
+    setStatus('loading', `Parsing ${file.name}…`);
+
+    try {
+      const messages  = await parseFitFile(file);
+      const fileIndex = loadedFiles.length;
+      const newTbls   = await loadIntoDb(messages, fileIndex);
+
+      loadedFiles.push({ name: file.name, tables: newTbls });
+      toast(`Loaded "${file.name}" — ${newTbls.length > 0 ? newTbls.join(', ') : 'no new tables'}`, 'success');
+    } catch (err) {
+      console.error(err);
+      toast(`Error: ${err.message}`, 'error');
+    }
+
+    setStatus('ready', `${Object.keys(tables).length} tables`);
+    renderAll();
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // SQL query execution
+  // ═══════════════════════════════════════════════════════════════
+  async function runQuery(sql) {
+    if (!conn) { toast('DuckDB not ready', 'error'); return; }
+    if (!sql.trim()) return;
+
+    const t0 = performance.now();
+    try {
+      const result = await conn.query(sql);
+      const elapsed = Math.round(performance.now() - t0);
+      const rows = result.toArray();
+      const fields = result.schema.fields;
+      lastResult = { rows, fields, sql };
+
+      renderResults(rows, fields, elapsed);
+      document.getElementById('exportCsvBtn').disabled = false;
+      document.getElementById('vizResultBtn').disabled = false;
+    } catch (err) {
+      lastResult = null;
+      document.getElementById('exportCsvBtn').disabled = true;
+      document.getElementById('vizResultBtn').disabled = true;
+      renderError(err.message);
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Render helpers
+  // ═══════════════════════════════════════════════════════════════
+  function renderAll() {
+    renderFileList();
+    renderTableList();
+    renderExplorer();
+    updateVizSources();
+  }
+
+  function renderFileList() {
+    const el = document.getElementById('fileList');
+    el.innerHTML = loadedFiles.map(f => `
+      <div class="file-item">
+        <span>📄</span>
+        <span class="file-name" title="${f.name}">${f.name}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderTableList() {
+    const el  = document.getElementById('tableListWrap');
+    const emp = document.getElementById('emptyTables');
+    const clr = document.getElementById('clearAllBtn');
+    const names = Object.keys(tables);
+
+    if (names.length === 0) {
+      emp.style.display = '';
+      clr.style.display = 'none';
+      el.innerHTML = '';
+      el.appendChild(emp);
+      return;
+    }
+
+    emp.style.display = 'none';
+    clr.style.display = '';
+    el.innerHTML = names.map(name => `
+      <div class="table-row" onclick="selectTable('${name}')">
+        <div class="t-icon">⊞</div>
+        <span class="t-name" title="${name}">${name}</span>
+        <span class="t-count">${tables[name].rowCount.toLocaleString()}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderExplorer() {
+    const wrap = document.getElementById('explorerWrap');
+    const names = Object.keys(tables);
+
+    if (names.length === 0) {
+      wrap.innerHTML = '';
+      wrap.appendChild(document.getElementById('explorerWelcome') || makeWelcome());
+      return;
+    }
+
+    wrap.innerHTML = names.map(name => {
+      const info = tables[name];
+      const cols = info.columns.map(c => `
+        <div class="col-row">
+          <span class="col-name">${c.name}</span>
+          <span class="col-type">${c.type}</span>
+          <button class="col-btn" onclick="insertColRef('${name}','${c.name}')">INSERT</button>
+        </div>
+      `).join('');
+
+      return `
+        <div class="schema-card">
+          <div class="schema-card-header" onclick="toggleCard(this)">
+            <div class="schema-card-title">
+              <div class="schema-card-icon">⊞</div>
+              <h4>${name}</h4>
+            </div>
+            <div class="schema-card-meta">
+              <span>${info.rowCount.toLocaleString()} rows · ${info.columns.length} cols</span>
+              <span class="arrow">▾</span>
+            </div>
+          </div>
+          <div class="schema-card-body">${cols}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderResults(rows, fields, elapsedMs) {
+    const container = document.getElementById('sql-results');
+
+    if (rows.length === 0) {
+      container.innerHTML = `
+        <div class="result-meta">0 rows · ${elapsedMs}ms</div>
+        <div class="empty-results"><div class="er-icon">🔍</div><div>Query returned no rows</div></div>
+      `;
+      return;
+    }
+
+    const DISPLAY_LIMIT = 2000;
+    const display = rows.slice(0, DISPLAY_LIMIT);
+
+    let html = `
+      <div class="result-meta">
+        ${rows.length.toLocaleString()} rows · ${elapsedMs}ms
+        ${rows.length > DISPLAY_LIMIT ? `<span class="warn-badge">showing ${DISPLAY_LIMIT.toLocaleString()}</span>` : ''}
+      </div>
+      <div class="data-table-wrap">
+        <table class="dtable">
+          <thead><tr>
+            ${fields.map(f => `<th title="${f.type}">${f.name}</th>`).join('')}
+          </tr></thead>
+          <tbody>
+    `;
+
+    for (const row of display) {
+      html += '<tr>';
+      for (const f of fields) {
+        const val = row[f.name];
+        const { cls, txt } = formatCell(val, f.type);
+        html += `<td class="${cls}" title="${txt.replace(/"/g, '&quot;')}">${txt.length > 60 ? txt.slice(0,60)+'…' : txt}</td>`;
+      }
+      html += '</tr>';
+    }
+
+    html += '</tbody></table></div>';
+    container.innerHTML = html;
+  }
+
+  function formatCell(val, type) {
+    if (val === null || val === undefined) return { cls: 'cell-null', txt: 'null' };
+    const typeStr = String(type).toLowerCase();
+    const txt = String(val);
+    if (typeStr.includes('int') || typeStr.includes('float') || typeStr.includes('double') || typeStr.includes('decimal')) {
+      return { cls: 'cell-num', txt };
+    }
+    if (typeStr.includes('timestamp') || typeStr.includes('date')) {
+      return { cls: 'cell-date', txt };
+    }
+    return { cls: 'cell-str', txt };
+  }
+
+  function renderError(msg) {
+    document.getElementById('sql-results').innerHTML = `
+      <div style="padding:14px"><div class="error-box">❌ ${msg}</div></div>
+    `;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Visualization
+  // ═══════════════════════════════════════════════════════════════
+  function updateVizSources() {
+    const sel = document.getElementById('vizSource');
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">— Table —</option>';
+
+    if (queryResultTableName) {
+      sel.innerHTML += `<option value="${queryResultTableName}">★ Query result</option>`;
+    }
+    Object.keys(tables).forEach(t => {
+      sel.innerHTML += `<option value="${t}">${t}</option>`;
+    });
+
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+
+  function updateVizAxes(tableName) {
+    if (!tableName || !tables[tableName]) {
+      document.getElementById('vizX').innerHTML = '<option value="">— Column —</option>';
+      document.getElementById('vizY').innerHTML = '';
+      return;
+    }
+    const cols = tables[tableName].columns;
+    const opts = cols.map(c => `<option value="${c.name}">${c.name} (${c.type})</option>`).join('');
+    document.getElementById('vizX').innerHTML = '<option value="">— Column —</option>' + opts;
+    document.getElementById('vizY').innerHTML = opts;
+  }
+
+  async function plot() {
+    const source  = document.getElementById('vizSource').value;
+    const xCol    = document.getElementById('vizX').value;
+    const yOpts   = document.getElementById('vizY');
+    const yCols   = Array.from(yOpts.selectedOptions).map(o => o.value);
+    const type    = document.getElementById('vizType').value;
+    const limit   = parseInt(document.getElementById('vizLimit').value) || 10000;
+
+    if (!source) { toast('Select a source table', 'error'); return; }
+    if (!xCol)   { toast('Select an X column', 'error'); return; }
+    if (yCols.length === 0) { toast('Select at least one Y column', 'error'); return; }
+
+    try {
+      const colsSql = [xCol, ...yCols].map(c => `"${c}"`).join(', ');
+      const sql = `SELECT ${colsSql} FROM "${source}" WHERE "${xCol}" IS NOT NULL ORDER BY "${xCol}" LIMIT ${limit}`;
+      const res = await conn.query(sql);
+      const rows = res.toArray();
+
+      if (rows.length === 0) { toast('Query returned no rows to plot', 'error'); return; }
+
+      const xData = rows.map(r => r[xCol]);
+
+      // Material Design inspired palette for light mode
+      const COLORS = [
+        '#1A73E8',  // Google Blue
+        '#00897B',  // Teal
+        '#E65100',  // Deep Orange
+        '#6750A4',  // Purple
+        '#2E7D32',  // Dark Green
+        '#AD1457',  // Pink
+        '#0277BD',  // Light Blue
+        '#F57F17',  // Amber
+      ];
+
+      const traces = yCols.map((yCol, i) => {
+        const yData = rows.map(r => r[yCol]);
+        const base = {
+          x: xData,
+          y: yData,
+          name: yCol,
+          hovertemplate: `<b>${yCol}</b>: %{y}<br>${xCol}: %{x}<extra></extra>`,
+        };
+
+        if (type === 'bar') {
+          return { ...base, type: 'bar', marker: { color: COLORS[i % COLORS.length], opacity: 0.85 } };
+        } else if (type === 'scatter') {
+          return { ...base, type: 'scatter', mode: 'markers',
+            marker: { color: COLORS[i % COLORS.length], size: 5, opacity: 0.75 } };
+        } else {
+          return { ...base, type: 'scatter', mode: 'lines',
+            line: { color: COLORS[i % COLORS.length], width: 2 } };
+        }
+      });
+
+      const layout = {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor:  '#FAFBFE',
+        font: { color: '#1A1B1E', family: 'Roboto, sans-serif', size: 12 },
+        xaxis: {
+          title: { text: xCol, font: { size: 13, color: '#44464F' } },
+          gridcolor: '#E4E7ED',
+          zerolinecolor: '#C4C6D0',
+          automargin: true,
+          tickfont: { family: 'Roboto Mono, monospace', size: 11 },
+        },
+        yaxis: {
+          title: { text: yCols.join(' / '), font: { size: 13, color: '#44464F' } },
+          gridcolor: '#E4E7ED',
+          zerolinecolor: '#C4C6D0',
+          automargin: true,
+          tickfont: { family: 'Roboto Mono, monospace', size: 11 },
+        },
+        legend: {
+          bgcolor: 'rgba(255,255,255,0.9)',
+          bordercolor: '#E4E7ED',
+          borderwidth: 1,
+          borderradius: 8,
+        },
+        margin: { l: 60, r: 24, t: 36, b: 60 },
+        hovermode: 'x unified',
+        hoverlabel: {
+          bgcolor: '#FFFFFF',
+          bordercolor: '#1A73E8',
+          font: { color: '#1A1B1E', family: 'Roboto, sans-serif', size: 12 },
+        },
+      };
+
+      const config = {
+        responsive:     true,
+        scrollZoom:     true,
+        displayModeBar: true,
+        modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+        toImageButtonOptions: { format: 'png', filename: 'fitAlyze_chart', scale: 2 },
+      };
+
+      document.getElementById('chartEmpty').style.display = 'none';
+      Plotly.react('chart', traces, layout, config);
+    } catch (err) {
+      toast(`Plot error: ${err.message}`, 'error');
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // SQL Snippets
+  // ═══════════════════════════════════════════════════════════════
+  const SNIPPETS = {
+    browse_records: `SELECT *\nFROM record\nLIMIT 100;`,
+
+    browse_laps: `SELECT *\nFROM lap\nLIMIT 50;`,
+
+    browse_sessions: `SELECT *\nFROM session;`,
+
+    hr_per_lap: `-- Average heart rate per lap
+SELECT
+  ROW_NUMBER() OVER (ORDER BY l.start_time) AS lap_num,
+  l.start_time,
+  l.total_elapsed_time                       AS duration_s,
+  l.total_distance / 1000.0                  AS distance_km,
+  AVG(r.heart_rate)                          AS avg_hr,
+  MAX(r.heart_rate)                          AS max_hr
+FROM lap l
+JOIN record r
+  ON r.timestamp BETWEEN l.start_time AND l.timestamp
+GROUP BY l.start_time, l.total_elapsed_time, l.total_distance
+ORDER BY l.start_time;`,
+
+    speed_over_time: `-- Speed and HR over time
+SELECT
+  timestamp,
+  ROUND(speed * 3.6, 2)  AS speed_kmh,
+  heart_rate,
+  cadence,
+  power
+FROM record
+WHERE speed IS NOT NULL
+ORDER BY timestamp;`,
+
+    power_histogram: `-- Power zone distribution (cycling)
+SELECT
+  CASE
+    WHEN power < 100 THEN '< 100W'
+    WHEN power < 150 THEN '100–150W'
+    WHEN power < 200 THEN '150–200W'
+    WHEN power < 250 THEN '200–250W'
+    WHEN power < 300 THEN '250–300W'
+    WHEN power < 350 THEN '300–350W'
+    ELSE              '> 350W'
+  END                    AS power_zone,
+  COUNT(*)               AS seconds,
+  ROUND(AVG(heart_rate)) AS avg_hr
+FROM record
+WHERE power IS NOT NULL
+GROUP BY power_zone
+ORDER BY MIN(power);`,
+
+    elevation_profile: `-- Elevation and speed profile
+SELECT
+  timestamp,
+  ROUND(altitude, 1)             AS altitude_m,
+  ROUND(distance / 1000.0, 3)   AS distance_km,
+  ROUND(speed * 3.6, 2)         AS speed_kmh,
+  ROUND(enhanced_altitude, 1)   AS enhanced_altitude_m
+FROM record
+WHERE altitude IS NOT NULL
+ORDER BY timestamp;`,
+
+    tss_estimate: `-- TSS estimate (requires FTP — edit 250 below)
+WITH base AS (
+  SELECT
+    timestamp,
+    heart_rate,
+    power,
+    LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts
+  FROM record
+  WHERE power IS NOT NULL
+),
+intervals AS (
+  SELECT
+    power,
+    EPOCH(next_ts) - EPOCH(timestamp) AS duration_s
+  FROM base
+  WHERE next_ts IS NOT NULL AND duration_s BETWEEN 0 AND 10
+)
+SELECT
+  ROUND(SUM(duration_s) / 3600.0, 2)          AS total_hours,
+  ROUND(AVG(power), 1)                         AS avg_power,
+  ROUND(SUM(power^2 * duration_s) /
+        SUM(duration_s), 1)                    AS np_approx,
+  ROUND((SUM(duration_s) / 3600.0)
+        * (SUM(power^2 * duration_s) /
+           SUM(duration_s)) / 250.0 * 100, 1) AS tss_estimate
+FROM intervals;`,
+
+    list_tables: `-- List all tables in DuckDB
+SELECT table_name, estimated_size
+FROM duckdb_tables()
+ORDER BY table_name;`,
+
+    describe_records: `DESCRIBE record;`,
+  };
+
+  // ═══════════════════════════════════════════════════════════════
+  // CSV export
+  // ═══════════════════════════════════════════════════════════════
+  function exportCsv() {
+    if (!lastResult) return;
+    const { rows, fields } = lastResult;
+    const header = fields.map(f => f.name).join(',');
+    const body = rows.map(row =>
+      fields.map(f => {
+        const v = row[f.name];
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        return s.includes(',') || s.includes('"') || s.includes('\n')
+          ? `"${s.replace(/"/g, '""')}"`
+          : s;
+      }).join(',')
+    ).join('\n');
+
+    const blob = new Blob([header + '\n' + body], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = 'fitAlyze_result.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // "Visualize result" — register last query result as a temp table
+  // ═══════════════════════════════════════════════════════════════
+  async function vizResult() {
+    if (!lastResult) return;
+    const { rows, fields } = lastResult;
+
+    if (queryResultTableName) {
+      try { await conn.query(`DROP TABLE IF EXISTS "${queryResultTableName}"`); } catch (_) {}
+      delete tables[queryResultTableName];
+    }
+
+    queryResultTableName = '__query_result';
+
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(rows.map(r => {
+        const o = {};
+        for (const f of fields) {
+          const v = r[f.name];
+          o[f.name] = (v instanceof Date) ? v.toISOString() : v;
+        }
+        return o;
+      })));
+
+      await db.registerFileBuffer('__qr.json', bytes);
+      await conn.query(`CREATE OR REPLACE TABLE "${queryResultTableName}" AS SELECT * FROM read_json_auto('__qr.json', ignore_errors=true)`);
+      try { await db.dropFile('__qr.json'); } catch (_) {}
+
+      const schema = await conn.query(`DESCRIBE "${queryResultTableName}"`);
+      const columns = schema.toArray().map(r => ({ name: r.column_name, type: r.column_type }));
+      tables[queryResultTableName] = { columns, rowCount: rows.length };
+
+      updateVizSources();
+      document.getElementById('vizSource').value = queryResultTableName;
+      updateVizAxes(queryResultTableName);
+      switchTab('visualize');
+      toast('Query result loaded into Visualize tab', 'success');
+    } catch (err) {
+      toast(`Failed to load result: ${err.message}`, 'error');
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // Clear all data
+  // ═══════════════════════════════════════════════════════════════
+  async function clearAll() {
+    if (!confirm('Drop all tables and clear all loaded files?')) return;
+    for (const name of Object.keys(tables)) {
+      try { await conn.query(`DROP TABLE IF EXISTS "${name}"`); } catch (_) {}
+      delete tables[name];
+    }
+    loadedFiles.length = 0;
+    lastResult = null;
+    queryResultTableName = null;
+    renderAll();
+    document.getElementById('sql-results').innerHTML = `
+      <div class="empty-results">
+        <div class="er-icon">💻</div><div>Run a query to see results here</div>
+      </div>`;
+    document.getElementById('exportCsvBtn').disabled = true;
+    document.getElementById('vizResultBtn').disabled = true;
+    document.getElementById('chartEmpty').style.display = '';
+    Plotly.purge('chart');
+    setStatus('ready', 'Ready');
+    toast('All data cleared', 'info');
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // UI helpers
+  // ═══════════════════════════════════════════════════════════════
+  function setStatus(type, text) {
+    const el = document.getElementById('statusBadge');
+    el.className = `badge ${type}`;
+    el.textContent = text;
+    document.getElementById('tableCount').textContent =
+      Object.keys(tables).length > 0 ? `${Object.keys(tables).length} tables` : '';
+  }
+
+  let _toastTimer = null;
+  function toast(msg, type = 'info') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `toast ${type} show`;
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t =>
+      t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.panel').forEach(p =>
+      p.classList.toggle('active', p.id === `panel-${name}`));
+    if (name === 'visualize') {
+      setTimeout(() => Plotly.Plots.resize('chart'), 50);
+    }
+  }
+
+  // Exposed globals for inline handlers
+  window.selectTable = function(name) {
+    switchTab('sql');
+    if (sqlEditor) sqlEditor.setValue(`SELECT *\nFROM "${name}"\nLIMIT 100;`);
+  };
+
+  window.insertColRef = function(table, col) {
+    if (!sqlEditor) return;
+    const doc = sqlEditor.getDoc();
+    const cur = doc.getCursor();
+    doc.replaceRange(`"${col}"`, cur);
+    sqlEditor.focus();
+  };
+
+  window.toggleCard = function(header) {
+    header.classList.toggle('collapsed');
+    const body = header.nextElementSibling;
+    body.style.display = header.classList.contains('collapsed') ? 'none' : '';
+  };
+
+  // ═══════════════════════════════════════════════════════════════
+  // Wire up events
+  // ═══════════════════════════════════════════════════════════════
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(tab =>
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+
+  // Upload
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput  = document.getElementById('fileInput');
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    [...e.target.files].forEach(handleFile);
+    fileInput.value = '';
+  });
+  uploadZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    uploadZone.classList.add('drag-over');
+  });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    [...e.dataTransfer.files].forEach(handleFile);
+  });
+
+  // Drop anywhere on page
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => {
+    e.preventDefault();
+    const fits = [...e.dataTransfer.files].filter(f => f.name.match(/\.fit$/i));
+    if (fits.length) fits.forEach(handleFile);
+  });
+
+  // CodeMirror SQL editor
+  sqlEditor = CodeMirror.fromTextArea(document.getElementById('sqlEditor'), {
+    mode:         'text/x-sql',
+    theme:        'eclipse',
+    lineNumbers:  true,
+    indentUnit:   2,
+    tabSize:      2,
+    lineWrapping: true,
+    extraKeys: {
+      'Ctrl-Enter': cm => runQuery(cm.getValue()),
+      'Cmd-Enter':  cm => runQuery(cm.getValue()),
+      'Ctrl-Space': 'autocomplete',
+    },
+    hintOptions: { completeSingle: false },
+  });
+
+  document.getElementById('runBtn').addEventListener('click', () =>
+    runQuery(sqlEditor.getValue()));
+
+  document.getElementById('clearEditorBtn').addEventListener('click', () => {
+    sqlEditor.setValue('');
+    sqlEditor.focus();
+  });
+
+  document.getElementById('snippetSel').addEventListener('change', e => {
+    const snip = SNIPPETS[e.target.value];
+    if (snip) {
+      sqlEditor.setValue(snip);
+      sqlEditor.focus();
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+  document.getElementById('vizResultBtn').addEventListener('click', vizResult);
+
+  // Visualization
+  document.getElementById('vizSource').addEventListener('change', e => {
+    updateVizAxes(e.target.value);
+  });
+  document.getElementById('plotBtn').addEventListener('click', plot);
+
+  // Clear all
+  document.getElementById('clearAllBtn').addEventListener('click', clearAll);
+
+  // Sidebar resizer
+  const resizer = document.getElementById('resizer');
+  const sidebar = document.getElementById('sidebar');
+  let resizing = false;
+
+  resizer.addEventListener('mousedown', () => {
+    resizing = true;
+    resizer.classList.add('dragging');
+    document.body.style.cursor     = 'col-resize';
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', e => {
+    if (!resizing) return;
+    const w = Math.max(180, Math.min(440, e.clientX));
+    sidebar.style.width = w + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!resizing) return;
+    resizing = false;
+    resizer.classList.remove('dragging');
+    document.body.style.cursor     = '';
+    document.body.style.userSelect = '';
+  });
+
+  // Plotly resize on window resize
+  window.addEventListener('resize', () => {
+    if (document.getElementById('panel-visualize').classList.contains('active')) {
+      Plotly.Plots.resize('chart');
+    }
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  // Boot
+  // ═══════════════════════════════════════════════════════════════
+  await initDuckDB();
+</script>
+</body>
+</html>
